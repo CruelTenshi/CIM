@@ -1,6 +1,6 @@
 window.QUIZ_DATA = {
   "meta": {
-    "title": "경제원론II 14~29차시 연습문제 (하)",
+    "title": "경제원론II 14~29차시 연습문제 (하) 1",
     "subtitle": "핵심 개념과 기본 계산"
   },
   "questions": [

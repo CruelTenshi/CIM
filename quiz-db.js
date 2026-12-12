@@ -6,6 +6,8 @@
 // 채점 시 띄어쓰기와 영문 대소문자 차이를 무시합니다.
 // 객관식 문항은 기존 형식대로 options 배열과 0부터 시작하는 answer를 사용합니다.
 window.QUIZ_DB = [
-  {"file":"principles-of-economics-ii-14-29-easy.js","title":"경제원론II 14~29차시 연습문제 (하)","storageKey":"principles-of-economics-ii-14-29-easy","categories":["경제원론II"]},
+  {"file":"principles-of-economics-ii-14-29-easy.js","title":"경제원론II 14~29차시 연습문제 (하) 1","storageKey":"principles-of-economics-ii-14-29-easy","categories":["경제원론II"]},
+  {"file":"principles-of-economics-ii-14-29-easy-2.js","title":"경제원론II 14~29차시 연습문제 (하) 2","storageKey":"principles-of-economics-ii-14-29-easy-2","categories":["경제원론II"]},
+  {"file":"principles-of-economics-ii-14-29-easy-3.js","title":"경제원론II 14~29차시 연습문제 (하) 3","storageKey":"principles-of-economics-ii-14-29-easy-3","categories":["경제원론II"]},
   {"file":"principles-of-economics-ii-14-29-medium.js","title":"경제원론II 14~29차시 연습문제 (중)","storageKey":"principles-of-economics-ii-14-29-medium","categories":["경제원론II"]}
 ];
