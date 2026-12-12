@@ -62,6 +62,37 @@ progress{width:100%;height:5px;display:block;accent-color:var(--accent);border:0
 .flag{background:transparent;border:1px solid #33333d;padding:6px 11px;border-radius:6px;color:var(--muted);font-size:12px}.flag.on{color:var(--yellow);border-color:#e9c58160;background:#e9c58112}
 .qbody{padding:27px}.qtitle{font-size:19px;font-weight:650;line-height:1.85;margin:0 0 24px;letter-spacing:-.3px}.box{background:#141417;border:1px solid #35323d;border-left:3px solid var(--accent);border-radius:6px;padding:17px 19px;white-space:pre-line;font-size:14px;margin:0 0 24px;line-height:1.9}
 .options{display:grid;gap:11px}.option{width:100%;display:flex;align-items:flex-start;gap:14px;text-align:left;background:#151518;color:var(--text);padding:15px 17px;border:1px solid var(--line);border-radius:7px;font-size:14px;line-height:1.8}
+.short-answer {
+  display: grid;
+  gap: 8px;
+}
+.short-answer label {
+  color: var(--muted);
+  font-size: 14px;
+}
+.short-answer input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.short-answer input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.short-review {
+  display: grid;
+  gap: 5px;
+  margin-top: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.user-answer {
+  white-space: pre-wrap;
+}
 .option:hover:not(:disabled){border-color:#655180;background:#201d28}.option.selected{background:#9975ff14;border-color:var(--accent)}.option:disabled{opacity:1;cursor:default}
 .opnum{flex:0 0 27px;height:27px;border-radius:50%;display:grid;place-items:center;border:1px solid #41414d;color:var(--muted);font-size:12px}.selected .opnum{background:var(--accent);color:#fff;border-color:var(--accent)}
 .option.right{border-color:#77d5b180;background:#77d5b110}.option.right .opnum{color:#11352b;background:var(--green);border-color:var(--green)}.option.incorrect{background:#ff9eae0e;border-color:#ff9eae80}.option.incorrect .opnum{background:var(--red);color:#421b27;border-color:var(--red)}

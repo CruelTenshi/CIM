@@ -201,9 +201,28 @@ function canonical(value){
  return value;
 }
 const hashValue=value=>sha256(JSON.stringify(canonical(value)));
+const isShortAnswer=q=>q.type==="short-answer";
+const normalizeAnswer=value=>value.normalize("NFC").replace(/\s+/gu,"").toLowerCase();
+const isShortResponse=value=>typeof value==="string"&&!/[\r\n]/u.test(value)&&normalizeAnswer(value)!=="";
+function hasResponse(q,value){
+ return isShortAnswer(q)?isShortResponse(value):Number.isInteger(value)&&value>=0&&value<q.options.length;
+}
+function matchesAnswer(q,value){
+ if(!hasResponse(q,value))return false;
+ if(!isShortAnswer(q))return value===q.answer;
+ const normalized=normalizeAnswer(value);
+ return q.acceptedAnswers.some(answer=>normalizeAnswer(answer)===normalized);
+}
+function formatResponse(value){
+ if(Number.isInteger(value))return String(value+1);
+ return isShortResponse(value)?value:"미응답";
+}
 function contentInfo(questions,db){
  const ordered=[...questions].sort((a,b)=>a.id-b.id);
- const grading=ordered.map(q=>({id:q.id,stem:q.stem,box:q.box??"",options:q.options,answer:q.answer}));
+ const grading=ordered.map(q=>({
+  id:q.id,stem:q.stem,box:q.box??"",
+  ...(isShortAnswer(q)?{type:q.type,acceptedAnswers:q.acceptedAnswers}:{options:q.options,answer:q.answer})
+ }));
  const normalized=ordered.map((q,i)=>({...grading[i],topic:q.topic,kind:q.kind,explain:q.explain,pages:q.pages}));
  return {dbId:db.storageKey.trim(),contentRevision:db.contentRevision??1,
   contentHash:hashValue(normalized),gradingHash:hashValue(grading)};
@@ -220,7 +239,7 @@ function validateState(s,questions){
   !Number.isSafeInteger(s.attempt)||s.attempt<1)
   throw new Error("저장된 풀이 상태가 올바르지 않습니다.");
  const validKey=key=>String(Number(key))===key&&s.scope.includes(Number(key));
- if(!Object.keys(s.answers).every(key=>validKey(key)&&Number.isInteger(s.answers[key])&&s.answers[key]>=0&&s.answers[key]<map.get(Number(key)).options.length)||
+ if(!Object.entries(s.answers).every(([key,value])=>validKey(key)&&hasResponse(map.get(Number(key)),value))||
   !Object.keys(s.flags).every(key=>validKey(key)&&typeof s.flags[key]==="boolean"))
   throw new Error("저장된 답안 또는 확인 표시가 올바르지 않습니다.");
  const elapsedMs=s.elapsedMs;
@@ -236,8 +255,8 @@ function resultTime(seconds){
 }
 function resultLines(questions,meta,state){
  const map=new Map(questions.map(q=>[q.id,q]));
- const has=id=>Number.isInteger(state.answers[id]);
- const correct=id=>state.answers[id]===map.get(id).answer;
+ const has=id=>hasResponse(map.get(id),state.answers[id]);
+ const correct=id=>matchesAnswer(map.get(id),state.answers[id]);
  const count=state.scope.filter(correct).length;
  return [`${meta.title || "문제 풀이"} · 학습 결과`,
  `문항 수: ${state.scope.length} / 정답: ${count} / 점수: ${Math.round(count/state.scope.length*1000)/10}점`,
@@ -245,8 +264,10 @@ function resultLines(questions,meta,state){
  ...state.scope.flatMap(id=>{
   const q=map.get(id);
   return [`[${id}번] ${q.topic} · ${correct(id)?"정답":has(id)?"오답":"미응답"}`,
-   q.stem,...(q.box?[q.box]:[]),...q.options.map((v,i)=>`${i+1}. ${v}`),
-   `내 답: ${has(id)?state.answers[id]+1:"미응답"} / 정답: ${q.answer+1}`,
+    q.stem,...(q.box?[q.box]:[]),
+    ...(isShortAnswer(q)
+      ?[`내 답: ${formatResponse(state.answers[id])}`,`인정 답안: ${q.acceptedAnswers.join(" / ")}`]
+      :[...q.options.map((v,i)=>`${i+1}. ${v}`),`내 답: ${formatResponse(state.answers[id])} / 정답: ${q.answer+1}`]),
    `해설: ${q.explain}`,...(q.pages.length?[`근거 범위: PDF p.${q.pages.join(", ")}`]:[]),""];
  })];
 }
@@ -254,7 +275,7 @@ function backupLines(meta,state){
  return [`${meta.title||"문제 풀이"} · 풀이 백업`,
   `상태: ${state.submitted?"제출 완료":"풀이 중"}`,
   `범위: ${state.scope.join(", ")}`,`풀이 시간: ${resultTime(state.seconds)}`,"",
-  ...state.scope.map(id=>`${id}번 · 답: ${Number.isInteger(state.answers[id])?state.answers[id]+1:"미응답"} · 확인: ${state.flags[id]?"예":"아니오"}`)];
+   ...state.scope.map(id=>`${id}번 · 답: ${formatResponse(state.answers[id])} · 확인: ${state.flags[id]?"예":"아니오"}`)];
 }
 function downloadText(text,filename){
  const blob=new Blob(["\ufeff"+text],{type:"text/plain;charset=utf-8"});
@@ -312,10 +333,12 @@ const meta = data.meta || {};
 const ids = new Set();
 for (const q of questions) {
   if (!isRecord(q)) throw new Error("문항은 객체 형식이어야 합니다.");
-  if (!Number.isSafeInteger(q.id) || q.id < 1 || ids.has(q.id) ||
-      !Array.isArray(q.options) || q.options.length !== 4 ||
-      !q.options.every(v => typeof v === "string") ||
-      !Number.isInteger(q.answer) || q.answer < 0 || q.answer > 3 ||
+  const validAnswers=isShortAnswer(q)
+    ? Array.isArray(q.acceptedAnswers)&&q.acceptedAnswers.length>0&&[...q.acceptedAnswers].every(isShortResponse)
+    : (q.type===undefined||q.type==="multiple-choice")&&
+      Array.isArray(q.options)&&q.options.length===4&&[...q.options].every(v=>typeof v==="string")&&
+      hasResponse(q,q.answer);
+  if (!Number.isSafeInteger(q.id) || q.id < 1 || ids.has(q.id) || !validAnswers ||
       !["topic", "kind", "stem", "explain"].every(k => typeof q[k] === "string") ||
       !Array.isArray(q.pages) || !q.pages.every(page=>Number.isSafeInteger(page)&&page>0) || !(q.box == null || typeof q.box === "string")) {
     document.getElementById("question").textContent = "문제 데이터 형식에 오류가 있습니다. db 폴더의 해당 문제 파일을 확인하세요.";
@@ -339,8 +362,9 @@ for (const text of meta.chips || []) {
   chip.className = "chip"; chip.textContent = fillCount(text);
   document.getElementById("quizChips").appendChild(chip);
 }
-const distribution = [0, 1, 2, 3].map(i => `${["①","②","③","④"][i]} ${questions.filter(q => q.answer === i).length}개`).join(" · ");
-document.getElementById("quizNotes").innerHTML = fillCount(meta.notesHTML || "").replaceAll("{answerDistribution}", "정답 분포: " + distribution + ".");
+const choiceQuestions=questions.filter(q=>!isShortAnswer(q));
+const distribution = [0, 1, 2, 3].map(i => `${["①","②","③","④"][i]} ${choiceQuestions.filter(q => q.answer === i).length}개`).join(" · ");
+document.getElementById("quizNotes").innerHTML = fillCount(meta.notesHTML || "").replaceAll("{answerDistribution}", choiceQuestions.length?"정답 분포: "+distribution+".":"");
 document.getElementById("quizNotice").textContent = fillCount(meta.notice || "");
 // 표시용 메타데이터와 채점에 영향을 주는 데이터를 분리합니다.
 const info=contentInfo(questions,db);
@@ -350,7 +374,7 @@ const KEY=getStorageKey(db);
 const $=id=>document.getElementById(id);
 const all=questions.map(q=>q.id);
 const fresh=()=>({answers:{},flags:{},submitted:false,current:all[0],scope:[...all],filter:"all",seconds:0,elapsedMs:0,attempt:1});
-let state=fresh(), canSave=true, disposed=false, importReading=false;
+let state=fresh(), canSave=true, disposed=false, importReading=false, editingAnswerId=null;
 let lastTick=null, lastSavedAt=performance.now();
 function saveError(message){
  canSave=false;
@@ -410,10 +434,10 @@ function persist(){
 }
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 const getQ=id=>questionMap.get(id);
-const hasAnswer=id=>Number.isInteger(state.answers[id]);
-const isCorrect=id=>state.answers[id]===getQ(id).answer;
+const hasAnswer=id=>hasResponse(getQ(id),state.answers[id]);
+const isCorrect=id=>matchesAnswer(getQ(id),state.answers[id]);
 function visibleIDs(){return state.scope.filter(id=>{
- if(state.filter==="unanswered")return !hasAnswer(id);
+ if(state.filter==="unanswered")return !hasAnswer(id)||id===editingAnswerId;
  if(state.filter==="flagged")return !!state.flags[id];
  if(state.filter==="wrong")return !isCorrect(id);
  if(state.filter==="correct")return isCorrect(id);
@@ -440,6 +464,7 @@ function renderQuestionMath() {
       { left: "\\(", right: "\\)", display: false }
     ],
     throwOnError: false,
+    ignoredClasses: ["user-answer"],
     trust: false
   });
 }
@@ -481,6 +506,8 @@ function updateProgress(ids){
 }
 function updateAnswerUI(){
  const selected=state.answers[state.current];
+ const input=$("shortAnswer");
+ if(input&&input.value!==(selected??""))input.value=selected??"";
  $("question").querySelectorAll("[data-answer]").forEach(button=>{
   const active=Number(button.dataset.answer)===selected;
   button.classList.toggle("selected",active);
@@ -523,22 +550,50 @@ function renderQuestion(ids){
  $("question").innerHTML='<div class="card empty" id="emptyQuestion" tabindex="-1">이 조건에 해당하는 문항이 없습니다.<br>다른 필터를 선택하세요.</div>';return;
  }
  const q=getQ(state.current), selected=state.answers[q.id], correct=q.answer;
+ const short=isShortAnswer(q);
  const sourceHTML=q.pages.length?`<div class="ref">근거 범위 · 제공 PDF p.${escapeHTML(q.pages.join(", "))}${q.kind==="계산"||q.kind==="숫자 빈칸"?" · 수치는 연습용 재구성":""}</div>`:"";
+ const answerHTML=short
+  ? (state.submitted?"":`<div class="short-answer">
+    <label for="shortAnswer">내 답안</label>
+    <input id="shortAnswer" type="text" autocomplete="off" spellcheck="false" value="${escapeHTML(selected??"")}">
+   </div>`)
+  : `<div class="options" role="group" aria-labelledby="stem">${q.options.map((o,i)=>{
+    let cls=selected===i?"selected":"";
+    if(state.submitted){if(i===correct)cls+=" right";else if(selected===i)cls+=" incorrect";}
+    return `<button class="option ${cls}" data-answer="${i}" aria-pressed="${selected===i}" ${state.submitted?"disabled":""}><span class="opnum">${i+1}</span><span class="optext">${escapeHTML(o)}${state.submitted&&i===correct?'<span class="oplabel">정답</span>':""}${state.submitted&&selected===i&&i!==correct?'<span class="oplabel">내 선택</span>':""}</span></button>`;
+   }).join("")}</div>`;
+ const verdict=isCorrect(q.id)?"정답입니다":hasAnswer(q.id)?"다시 짚어보세요":"미응답 · 오답 처리";
+ const reviewHTML=state.submitted
+  ? `<section class="explanation ${isCorrect(q.id)?"":"bad"}">
+    <div class="exphead">${verdict}${short?"":` · 정답 ${correct+1}번${hasAnswer(q.id)?` / 내 답 ${selected+1}번`:""}`}</div>
+    ${short?`<div class="short-review"><div>내 답 · <span class="user-answer">${escapeHTML(formatResponse(selected))}</span></div><div>인정 답안 · ${q.acceptedAnswers.map(escapeHTML).join(" / ")}</div></div>`:""}
+    <p>${escapeHTML(q.explain)}</p>${sourceHTML}
+   </section>`
+  : "";
  $("question").innerHTML=`<article class="card">
  <div class="cardhead"><div><div class="qnum">QUESTION ${String(q.id).padStart(2,"0")} <span class="small">/ ${questions.length}</span></div><div class="tag">${escapeHTML(q.topic)} <span class="small">· ${escapeHTML(q.kind)}</span></div></div><button class="flag ${state.flags[q.id]?"on":""}" id="flagBtn" aria-pressed="${!!state.flags[q.id]}">${state.flags[q.id]?"★ 확인 표시됨":"☆ 다시 확인"}</button></div>
  <div class="qbody"><h2 class="qtitle" id="stem" tabindex="-1">${escapeHTML(q.stem)}</h2>
  ${q.box?`<div class="box">${escapeHTML(q.box)}</div>`:""}
- <div class="options" role="group" aria-labelledby="stem">${q.options.map((o,i)=>{
- let cls=selected===i?"selected":"";
- if(state.submitted){if(i===correct)cls+=" right";else if(selected===i)cls+=" incorrect";}
- return `<button class="option ${cls}" data-answer="${i}" aria-pressed="${selected===i}" ${state.submitted?"disabled":""}><span class="opnum">${i+1}</span><span class="optext">${escapeHTML(o)}${state.submitted&&i===correct?'<span class="oplabel">정답</span>':""}${state.submitted&&selected===i&&i!==correct?'<span class="oplabel">내 선택</span>':""}</span></button>`;
- }).join("")}</div>
- ${state.submitted?`<section class="explanation ${isCorrect(q.id)?"":"bad"}"><div class="exphead">${isCorrect(q.id)?"정답입니다":"미응답"===(!hasAnswer(q.id)?"미응답":"")?"미응답 · 오답 처리":"다시 짚어보세요"} · 정답 ${correct+1}번${hasAnswer(q.id)?` / 내 답 ${selected+1}번`:""}</div><p>${escapeHTML(q.explain)}</p>${sourceHTML}</section>`:""}
+  ${answerHTML}
+  ${reviewHTML}
  </div>
- <div class="qfoot"><span class="small">${ids.indexOf(q.id)+1} / ${ids.length} 문항${state.filter!=="all"?" · 필터 적용":""}</span><div class="row">${!state.submitted?'<button class="btn subtle" id="clearBtn">선택 해제</button>':""}<button class="btn" id="prevBtn" ${ids.indexOf(q.id)===0?"disabled":""}>이전</button><button class="btn primary" id="nextBtn" ${ids.indexOf(q.id)===ids.length-1?"disabled":""}>다음 →</button></div></div>
+  <div class="qfoot"><span class="small">${ids.indexOf(q.id)+1} / ${ids.length} 문항${state.filter!=="all"?" · 필터 적용":""}</span><div class="row">${!state.submitted?`<button class="btn subtle" id="clearBtn">${short?"답안 지우기":"선택 해제"}</button>`:""}<button class="btn" id="prevBtn" ${ids.indexOf(q.id)===0?"disabled":""}>이전</button><button class="btn primary" id="nextBtn" ${ids.indexOf(q.id)===ids.length-1?"disabled":""}>다음 →</button></div></div>
  </article>`;
  $("flagBtn").onclick=()=>{state.flags[q.id]=!state.flags[q.id];commit();$("quizStatus").textContent=`${q.id}번 확인 표시 ${state.flags[q.id]?"설정":"해제"}`;};
- if($("clearBtn"))$("clearBtn").onclick=()=>{delete state.answers[q.id];commit();$("quizStatus").textContent=`${q.id}번 선택 해제`;};
+ if($("clearBtn"))$("clearBtn").onclick=()=>{
+  delete state.answers[q.id];
+  commit();
+  $("quizStatus").textContent=`${q.id}번 ${short?"답안 삭제":"선택 해제"}`;
+ };
+ const input=$("shortAnswer");
+ if(input)input.oninput=()=>{
+  // 미응답 필터에서도 현재 입력이 끝나기 전에 문항이 바뀌지 않도록 합니다.
+  editingAnswerId=q.id;
+  if(isShortResponse(input.value))state.answers[q.id]=input.value;
+  else delete state.answers[q.id];
+  updateProgress(visibleIDs());
+  persist();
+ };
  $("prevBtn").onclick=()=>move(-1);$("nextBtn").onclick=()=>move(1);
  renderQuestionMath();
 }
@@ -556,11 +611,19 @@ function renderSummary(){
  };
  $("allRetryBtn").onclick=()=>resetConfirm();
 }
-function start(scope){settleClock();const attempt=state.attempt+1;state={...fresh(),scope:[...scope],current:scope[0],attempt};lastTick=null;settleClock();commit({focus:true});window.scrollTo({top:0,behavior:"smooth"});}
-function resetConfirm(){showModal("전체 풀이 초기화",`현재 답안·확인 표시·시간을 지우고 전체 ${questions.length}문항을 새로 풉니다. 저장한 결과 파일에는 영향이 없습니다.`,()=>{settleClock();state=fresh();lastTick=null;settleClock();commit({focus:true});window.scrollTo({top:0,behavior:"smooth"});},"초기화");}
-function move(dir){const ids=visibleIDs(),idx=ids.indexOf(state.current),next=ids[idx+dir];if(next){state.current=next;commit({focus:true});}}
-$("nav").onclick=e=>{const b=e.target.closest("[data-goto]");if(!b)return;const id=Number(b.dataset.goto);if(!visibleIDs().includes(id))state.filter="all";state.current=id;commit({focus:true});};
-$("filters").onclick=e=>{const b=e.target.closest("[data-filter]");if(b){state.filter=b.dataset.filter;commit({focus:true});}};
+function start(scope,attempt=state.attempt+1){
+ settleClock();
+ state={...fresh(),scope:[...scope],current:scope[0],attempt};
+ editingAnswerId=null;lastTick=null;
+ settleClock();
+ commit({focus:true});
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function resetConfirm(){showModal("전체 풀이 초기화",`현재 답안·확인 표시·시간을 지우고 전체 ${questions.length}문항을 새로 풉니다. 저장한 결과 파일에는 영향이 없습니다.`,()=>start(all,1),"초기화");}
+function goTo(id){editingAnswerId=null;state.current=id;commit({focus:true});}
+function move(dir){const ids=visibleIDs(),idx=ids.indexOf(state.current),next=ids[idx+dir];if(next)goTo(next);}
+$("nav").onclick=e=>{const b=e.target.closest("[data-goto]");if(!b)return;const id=Number(b.dataset.goto);if(!visibleIDs().includes(id))state.filter="all";goTo(id);};
+$("filters").onclick=e=>{const b=e.target.closest("[data-filter]");if(b){editingAnswerId=null;state.filter=b.dataset.filter;commit({focus:true});}};
 $("question").onclick=e=>{const b=e.target.closest("[data-answer]");if(!b||state.submitted)return;state.answers[state.current]=Number(b.dataset.answer);commit();$("quizStatus").textContent=`${b.dataset.answer*1+1}번 보기 선택`;};
 $("submitBtn").onclick=()=>{
  const u=state.scope.filter(id=>!hasAnswer(id)).length;
@@ -603,7 +666,7 @@ $("importFile").onchange=async event=>{
    ()=>{
     if(disposed)return;
     settleClock();
-    state=imported.state;lastTick=null;settleClock();
+    state=imported.state;editingAnswerId=null;lastTick=null;settleClock();
     commit({focus:true});
     importStatus(canSave
      ?`불러오기 완료: ${file.name}`
@@ -624,8 +687,8 @@ $("importFile").onchange=async event=>{
  }
 };
 const onQuizKeydown=e=>{
- if($("modal").open||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;
- if(["1","2","3","4"].includes(e.key)&&!state.submitted&&visibleIDs().length){state.answers[state.current]=Number(e.key)-1;commit();$("quizStatus").textContent=`${e.key}번 보기 선택`;e.preventDefault();}
+ if($("modal").open||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable)return;
+ if(["1","2","3","4"].includes(e.key)&&!state.submitted&&!isShortAnswer(getQ(state.current))&&visibleIDs().length){state.answers[state.current]=Number(e.key)-1;commit();$("quizStatus").textContent=`${e.key}번 보기 선택`;e.preventDefault();}
  if(e.key==="ArrowLeft"){move(-1);e.preventDefault();}
  if(e.key==="ArrowRight"){move(1);e.preventDefault();}
 };
