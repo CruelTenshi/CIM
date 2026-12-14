@@ -12,5 +12,6 @@ window.QUIZ_DB = [
   {"file":"principles-of-economics-ii-14-29-medium.js","title":"경제원론II 14~29차시 연습문제 (중)","storageKey":"principles-of-economics-ii-14-29-medium","categories":["경제원론II"]},
   {"file":"principles-of-economics-ii-14-29-medium-2.js","title":"경제원론II 14~29차시 연습문제 (중) 2","storageKey":"principles-of-economics-ii-14-29-medium-2","categories":["경제원론II"]},
   {"file":"principles-of-economics-ii-14-29-medium-3.js","title":"경제원론II 14~29차시 연습문제 (중) 3","storageKey":"principles-of-economics-ii-14-29-medium-3","categories":["경제원론II"]},
-  {"file":"principles-of-economics-ii-14-29-hard-1.js","title":"경제원론II 14~29차시 연습문제 (상) 1","storageKey":"principles-of-economics-ii-14-29-hard-1","categories":["경제원론II"]}
+  {"file":"principles-of-economics-ii-14-29-hard-1.js","title":"경제원론II 14~29차시 연습문제 (상) 1","storageKey":"principles-of-economics-ii-14-29-hard-1","categories":["경제원론II"]},
+  {"file":"principles-of-economics-ii-14-29-concepts-1.js","title":"경제원론II 14~29차시 개념 모의고사 (혼합) 1","storageKey":"principles-of-economics-ii-14-29-concepts-1","categories":["경제원론II"]}
 ];
