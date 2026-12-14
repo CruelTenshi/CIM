@@ -13,5 +13,8 @@ window.QUIZ_DB = [
   {"file":"principles-of-economics-ii-14-29-medium-2.js","title":"경제원론II 14~29차시 연습문제 (중) 2","storageKey":"principles-of-economics-ii-14-29-medium-2","categories":["경제원론II"]},
   {"file":"principles-of-economics-ii-14-29-medium-3.js","title":"경제원론II 14~29차시 연습문제 (중) 3","storageKey":"principles-of-economics-ii-14-29-medium-3","categories":["경제원론II"]},
   {"file":"principles-of-economics-ii-14-29-hard-1.js","title":"경제원론II 14~29차시 연습문제 (상) 1","storageKey":"principles-of-economics-ii-14-29-hard-1","categories":["경제원론II"]},
-  {"file":"principles-of-economics-ii-14-29-concepts-1.js","title":"경제원론II 14~29차시 개념 모의고사 (혼합) 1","storageKey":"principles-of-economics-ii-14-29-concepts-1","categories":["경제원론II"]}
+  {"file":"principles-of-economics-ii-14-29-concepts-1.js","title":"경제원론II 14~29차시 개념 모의고사 (혼합) 1","storageKey":"principles-of-economics-ii-14-29-concepts-1","categories":["경제원론II"]},
+  {"file":"crime-society-1-29-final-1.js","title":"범죄와사회 1~29차시 기말 모의고사 1","storageKey":"crime-society-1-29-final-1","categories":["범죄와사회"]},
+  {"file":"crime-society-1-29-final-2.js","title":"범죄와사회 1~29차시 기말 모의고사 2","storageKey":"crime-society-1-29-final-2","categories":["범죄와사회"]},
+  {"file":"crime-society-1-29-final-3.js","title":"범죄와사회 1~29차시 기말 모의고사 3","storageKey":"crime-society-1-29-final-3","categories":["범죄와사회"]}
 ];
