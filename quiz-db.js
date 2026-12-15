@@ -6,6 +6,10 @@
 // 채점 시 띄어쓰기와 영문 대소문자 차이를 무시합니다.
 // 객관식 문항은 기존 형식대로 options 배열과 0부터 시작하는 answer를 사용합니다.
 window.QUIZ_DB = [
+  {"file":"buss154-final-16-29-1.js","title":"경영통계 16~29차시 기말 모의고사 1","storageKey":"buss154-final-16-29-1","categories":["경영통계"]},
+  {"file":"buss154-final-16-29-2.js","title":"경영통계 16~29차시 기말 모의고사 2","storageKey":"buss154-final-16-29-2","categories":["경영통계"]},
+  {"file":"buss154-final-16-29-3.js","title":"경영통계 16~29차시 기말 모의고사 3","storageKey":"buss154-final-16-29-3","categories":["경영통계"]},
+  {"file":"buss154-final-16-29-4.js","title":"경영통계 16~29차시 기말 모의고사 4","storageKey":"buss154-final-16-29-4","categories":["경영통계"]},
   {"file":"principles-of-economics-ii-14-29-easy.js","title":"경제원론II 14~29차시 연습문제 (하) 1","storageKey":"principles-of-economics-ii-14-29-easy","categories":["경제원론II"]},
   {"file":"principles-of-economics-ii-14-29-easy-2.js","title":"경제원론II 14~29차시 연습문제 (하) 2","storageKey":"principles-of-economics-ii-14-29-easy-2","categories":["경제원론II"]},
   {"file":"principles-of-economics-ii-14-29-easy-3.js","title":"경제원론II 14~29차시 연습문제 (하) 3","storageKey":"principles-of-economics-ii-14-29-easy-3","categories":["경제원론II"]},
